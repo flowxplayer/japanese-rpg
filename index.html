@@ -130,6 +130,58 @@
       filter: blur(4px);
       transition: all 0.35s ease;
     }
+
+    /* 五十音圖鑑：平假名／片假名動態互換動畫 */
+    .kana-stage {
+      position: relative;
+      height: 3.85rem;
+      width: 100%;
+      overflow: hidden;
+    }
+    .kana-item {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      text-align: center;
+      line-height: 1.1;
+      transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      will-change: transform, font-size, color;
+    }
+    /* 預設：平假名為主（上方大字 2rem、暖金白）、片假名為輔（下方小字 0.95rem、青藍） */
+    .kana-hira {
+      transform: translateY(0.15rem);
+      font-size: 2rem;
+      font-weight: 900;
+      color: #fef3c7;
+    }
+    .kana-kata {
+      transform: translateY(2.45rem);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    /* 切換後：片假名為主（平滑上移放大）、平假名為輔（平滑下移縮小） */
+    .katakana-primary .kana-kata {
+      transform: translateY(0.15rem);
+      font-size: 2rem;
+      font-weight: 900;
+      color: #fef3c7;
+    }
+    .katakana-primary .kana-hira {
+      transform: translateY(2.45rem);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    @keyframes kanaCardPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(0.93) rotateX(14deg); border-color: rgba(251, 191, 36, 0.85); }
+      100% { transform: scale(1) rotateX(0deg); }
+    }
+    .atlas-swapping .kana-card {
+      animation: kanaCardPop 0.35s ease-out;
+    }
   </style>
 </head>
 <body class="flex flex-col h-[100dvh] overflow-hidden">
@@ -470,14 +522,21 @@
   <!-- ==================== 彈窗 3：五十音和風發音圖鑑 ==================== -->
   <div id="modal-atlas" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-2">
     <div class="d2-panel rounded-2xl w-[95vw] max-w-2xl h-[88dvh] flex flex-col overflow-hidden">
-      <div class="px-3.5 py-2.5 border-b border-amber-700/40 flex items-center justify-between bg-black/70 shrink-0">
-        <h2 class="font-serif-jp text-sm sm:text-base font-black text-amber-300">📖 五十音和風發音圖鑑（點擊發音）</h2>
-        <button onclick="closeAtlasModal()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+      <div class="px-3.5 py-2.5 border-b border-amber-700/40 flex items-center justify-between gap-2 bg-black/70 shrink-0">
+        <h2 class="font-serif-jp text-sm sm:text-base font-black text-amber-300 truncate">📖 五十音和風發音圖鑑（點擊發音）</h2>
+        <button onclick="closeAtlasModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold shrink-0">✕</button>
       </div>
-      <div class="flex gap-1.5 p-2 bg-black/50 border-b border-slate-800 shrink-0">
-        <button onclick="renderAtlasTab('seion')" id="atlas-tab-seion" class="flex-1 py-1.5 rounded-lg text-xs font-black bg-amber-600 text-black">清音 (46)</button>
-        <button onclick="renderAtlasTab('dakuon')" id="atlas-tab-dakuon" class="flex-1 py-1.5 rounded-lg text-xs font-black bg-slate-800 text-slate-300">濁音・半濁音 (25)</button>
-        <button onclick="renderAtlasTab('yoon')" id="atlas-tab-yoon" class="flex-1 py-1.5 rounded-lg text-xs font-black bg-slate-800 text-slate-300">拗音 (15)</button>
+      <!-- 分頁與平／片動態互換工具列 -->
+      <div class="p-2 bg-black/50 border-b border-slate-800 shrink-0 flex flex-col sm:flex-row sm:items-center gap-2">
+        <div class="flex gap-1.5 flex-1">
+          <button onclick="renderAtlasTab('seion')" id="atlas-tab-seion" class="flex-1 py-1.5 rounded-lg text-xs font-black bg-amber-600 text-black transition">清音 (46)</button>
+          <button onclick="renderAtlasTab('dakuon')" id="atlas-tab-dakuon" class="flex-1 py-1.5 rounded-lg text-xs font-black bg-slate-800 text-slate-300 transition">濁音・半濁音 (25)</button>
+          <button onclick="renderAtlasTab('yoon')" id="atlas-tab-yoon" class="flex-1 py-1.5 rounded-lg text-xs font-black bg-slate-800 text-slate-300 transition">拗音 (15)</button>
+        </div>
+        <button id="btn-atlas-swap" onclick="toggleAtlasScript()" class="py-1.5 px-3 rounded-lg bg-gradient-to-r from-amber-900/90 to-sky-950 hover:from-amber-800 hover:to-sky-900 border border-amber-500/60 text-amber-100 text-xs font-black flex items-center justify-center gap-1.5 shrink-0 transition active:scale-95">
+          <span>🔄 平／片互換</span>
+          <span id="atlas-script-pill" class="px-1.5 py-0.5 rounded bg-black/70 text-[10px] text-amber-300 border border-amber-500/40">主：平假名 あ</span>
+        </button>
       </div>
       <div id="atlas-grid" class="flex-1 min-h-0 overflow-y-auto custom-scroll p-2.5 grid grid-cols-5 gap-1.5 content-start"></div>
     </div>
@@ -2034,10 +2093,38 @@
     // =========================================================================
     // 8. 五十音和風發音圖鑑 & 鍵盤快捷鍵
     // =========================================================================
+    let atlasCurrentTab = 'seion';
+    let isKatakanaPrimary = false; // false: 平假名為主, true: 片假名為主
+
+    function updateAtlasSwapUI() {
+      const grid = document.getElementById('atlas-grid');
+      const pill = document.getElementById('atlas-script-pill');
+      if (grid) grid.classList.toggle('katakana-primary', isKatakanaPrimary);
+      if (pill) {
+        pill.textContent = isKatakanaPrimary ? '主：片假名 ア' : '主：平假名 あ';
+        pill.className = isKatakanaPrimary
+          ? 'px-1.5 py-0.5 rounded bg-black/70 text-[10px] text-sky-300 border border-sky-400/50'
+          : 'px-1.5 py-0.5 rounded bg-black/70 text-[10px] text-amber-300 border border-amber-500/40';
+      }
+    }
+
+    function toggleAtlasScript() {
+      SFX.click();
+      isKatakanaPrimary = !isKatakanaPrimary;
+      const grid = document.getElementById('atlas-grid');
+      if (grid) {
+        grid.classList.remove('atlas-swapping');
+        void grid.offsetWidth;
+        grid.classList.add('atlas-swapping');
+        setTimeout(() => grid.classList.remove('atlas-swapping'), 380);
+      }
+      updateAtlasSwapUI();
+    }
+
     function openAtlasModal() {
       SFX.click();
       document.getElementById('modal-atlas').classList.remove('hidden');
-      renderAtlasTab('seion');
+      renderAtlasTab(atlasCurrentTab);
     }
 
     function closeAtlasModal() {
@@ -2046,20 +2133,25 @@
     }
 
     function renderAtlasTab(tab) {
+      atlasCurrentTab = tab;
       ['seion', 'dakuon', 'yoon'].forEach(t => {
         const b = document.getElementById(`atlas-tab-${t}`);
         b.className = t === tab
-          ? 'flex-1 py-1.5 rounded-lg text-xs font-black bg-amber-600 text-black'
-          : 'flex-1 py-1.5 rounded-lg text-xs font-black bg-slate-800 text-slate-300';
+          ? 'flex-1 py-1.5 rounded-lg text-xs font-black bg-amber-600 text-black transition'
+          : 'flex-1 py-1.5 rounded-lg text-xs font-black bg-slate-800 text-slate-300 transition';
       });
       const list = GOJUON_DATA[tab] || [];
-      document.getElementById('atlas-grid').innerHTML = list.map(item => `
-        <button onclick="SFX.click(); speakJapanese('${item.h}')" class="bg-black/65 hover:bg-amber-950/70 border border-amber-800/40 rounded-xl py-2 px-1 text-center transition active:scale-95">
-          <div class="font-serif-jp text-lg sm:text-xl font-black text-amber-100 leading-none">${item.h}</div>
-          <div class="text-[11px] text-sky-300 font-bold mt-0.5">${item.k}</div>
-          <div class="text-[10px] text-slate-400">${item.r}</div>
+      const grid = document.getElementById('atlas-grid');
+      grid.innerHTML = list.map(item => `
+        <button onclick="SFX.click(); speakJapanese('${item.h}')" class="kana-card bg-black/65 hover:bg-amber-950/70 border border-amber-800/40 rounded-xl py-2 px-1 text-center transition active:scale-95 flex flex-col items-center">
+          <div class="kana-stage">
+            <span class="kana-item kana-hira font-serif-jp">${item.h}</span>
+            <span class="kana-item kana-kata font-serif-jp">${item.k}</span>
+          </div>
+          <div class="kana-romaji text-[11px] text-slate-400 leading-none mt-1">${item.r}</div>
         </button>
       `).join('');
+      updateAtlasSwapUI();
     }
 
     // 桌機鍵盤 1~4 快速出招
